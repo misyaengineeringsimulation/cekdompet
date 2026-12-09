@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeftRight,
+  ArrowUp,
   Banknote,
   CalendarClock,
   ChevronDown,
@@ -33,12 +35,15 @@ interface AccountsDebtsViewProps {
   transfers: TransferRecord[];
   currency: CurrencyCode;
   isLoading: boolean;
+  compactView?: boolean;
   onAddAccount: () => void;
   onEditAccount: (acc: FinanceAccountRecord) => void;
   onToggleAccountHidden: (acc: FinanceAccountRecord, nextHidden: boolean) => Promise<void>;
+  onMoveAccount: (accountId: string, direction: 'up' | 'down') => Promise<void>;
   onDeleteAccount: (id: string) => Promise<void>;
   onAddDebt: () => void;
   onEditDebt: (debt: DebtAccountRecord) => void;
+  onMoveDebt: (debtId: string, direction: 'up' | 'down') => Promise<void>;
   onDeleteDebt: (id: string) => Promise<void>;
   onPayDebt: (debt: DebtAccountRecord) => void;
   onOpenTransfer?: () => void;
@@ -51,12 +56,15 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
   transfers,
   currency,
   isLoading,
+  compactView = false,
   onAddAccount,
   onEditAccount,
   onToggleAccountHidden,
+  onMoveAccount,
   onDeleteAccount,
   onAddDebt,
   onEditDebt,
+  onMoveDebt,
   onDeleteDebt,
   onPayDebt,
   onOpenTransfer,
@@ -69,6 +77,7 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
   const [isDeleting, setIsDeleting] = useState(false);
   const [showHiddenAccounts, setShowHiddenAccounts] = useState(false);
   const [togglingAccountId, setTogglingAccountId] = useState<string | null>(null);
+  const [reorderingId, setReorderingId] = useState<string | null>(null);
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.isHidden), [accounts]);
   const hiddenAccounts = useMemo(() => accounts.filter((a) => a.isHidden), [accounts]);
@@ -87,6 +96,23 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
       await onToggleAccountHidden(acc, nextHidden);
     } finally {
       setTogglingAccountId(null);
+    }
+  };
+
+  const handleMoveItem = async (
+    kind: 'account' | 'debt',
+    id: string,
+    direction: 'up' | 'down'
+  ) => {
+    setReorderingId(id);
+    try {
+      if (kind === 'account') {
+        await onMoveAccount(id, direction);
+      } else {
+        await onMoveDebt(id, direction);
+      }
+    } finally {
+      setReorderingId(null);
     }
   };
 
@@ -127,7 +153,7 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
               Akun, Kartu ATM &amp; Dompet
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Saldo otomatis diperbarui setiap kali Anda mencatat pemasukan atau pengeluaran pada akun terkait.
+              Saldo otomatis diperbarui tiap transaksi. Gunakan panah naik/turun untuk memprioritaskan urutan dompet di menu Akun dan pilihan transaksi.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -153,7 +179,7 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className={compactView ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'}>
             {[1, 2, 3].map((i) => (
               <div key={i} className="h-36 bg-white border border-slate-200 rounded-xl animate-pulse" />
             ))}
@@ -205,9 +231,17 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {activeAccounts.map((acc) => {
+              <div
+                className={
+                  compactView
+                    ? 'grid grid-cols-1 gap-3.5'
+                    : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
+                }
+              >
+                {activeAccounts.map((acc, index) => {
                   const liveBalance = accountBalances.get(acc.id) ?? acc.initialBalance;
+                  const isFirst = index === 0;
+                  const isLast = index === activeAccounts.length - 1;
                   return (
                     <div
                       key={acc.id}
@@ -225,6 +259,9 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                             </div>
                             <div className="min-w-0">
                               <h3 className="font-display text-sm font-semibold text-slate-900 truncate">
+                                <span className="font-mono text-[11px] font-medium text-slate-400 mr-1.5 tabular-nums">
+                                  #{index + 1}
+                                </span>
                                 {acc.name}
                               </h3>
                               <p className="text-xs text-slate-500 truncate">
@@ -234,7 +271,32 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                               </p>
                             </div>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            {activeAccounts.length > 1 && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleMoveItem('account', acc.id, 'up')}
+                                  disabled={isFirst || reorderingId !== null}
+                                  title="Naikkan posisi"
+                                  aria-label={`Naikkan posisi ${acc.name}`}
+                                  className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+                                >
+                                  <ArrowUp className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleMoveItem('account', acc.id, 'down')}
+                                  disabled={isLast || reorderingId !== null}
+                                  title="Turunkan posisi"
+                                  aria-label={`Turunkan posisi ${acc.name}`}
+                                  className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+                                >
+                                  <ArrowDown className="w-3.5 h-3.5" />
+                                </button>
+                                <span aria-hidden="true" className="w-px h-3.5 bg-slate-200 mx-0.5" />
+                              </>
+                            )}
                             <button
                               type="button"
                               onClick={() => void handleToggleHidden(acc, true)}
@@ -320,7 +382,11 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                 </button>
 
                 {showHiddenAccounts && (
-                  <div className="p-5 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-slate-50/60">
+                  <div
+                    className={`p-5 pt-4 border-t border-slate-100 grid gap-4 bg-slate-50/60 ${
+                      compactView ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+                    }`}
+                  >
                     {hiddenAccounts.map((acc) => {
                       const liveBalance = accountBalances.get(acc.id) ?? acc.initialBalance;
                       return (
@@ -403,7 +469,7 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
               Kartu Kredit &amp; Cicilan
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Pantau limit kartu kredit, tagihan berjalan, tanggal jatuh tempo, dan sisa tenor cicilan Anda.
+              Pantau limit, tagihan berjalan, jatuh tempo, dan atur prioritas urutan dengan panah naik/turun.
             </p>
           </div>
           <button
@@ -417,7 +483,7 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className={compactView ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}>
             {[1, 2].map((i) => (
               <div key={i} className="h-44 bg-white border border-slate-200 rounded-xl animate-pulse" />
             ))}
@@ -440,8 +506,8 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {debts.map((debt) => {
+          <div className={compactView ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}>
+            {debts.map((debt, index) => {
               const isCC = debt.debtType === 'credit_card';
               const ratio =
                 debt.creditLimit > 0
@@ -449,6 +515,8 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                   : 0;
               const remainingLimit = Math.max(0, debt.creditLimit - debt.currentBalance);
               const isSettled = debt.currentBalance === 0;
+              const isFirst = index === 0;
+              const isLast = index === debts.length - 1;
 
               return (
                 <div
@@ -471,6 +539,9 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                         </div>
                         <div className="min-w-0">
                           <h3 className="font-display text-sm font-semibold text-slate-900 truncate">
+                            <span className="font-mono text-[11px] font-medium text-slate-400 mr-1.5 tabular-nums">
+                              #{index + 1}
+                            </span>
                             {debt.name}
                           </h3>
                           <p className="text-xs text-slate-500 truncate">
@@ -480,7 +551,32 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {debts.length > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void handleMoveItem('debt', debt.id, 'up')}
+                              disabled={isFirst || reorderingId !== null}
+                              title="Naikkan posisi"
+                              aria-label={`Naikkan posisi ${debt.name}`}
+                              className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleMoveItem('debt', debt.id, 'down')}
+                              disabled={isLast || reorderingId !== null}
+                              title="Turunkan posisi"
+                              aria-label={`Turunkan posisi ${debt.name}`}
+                              className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                            <span aria-hidden="true" className="w-px h-3.5 bg-slate-200 mx-0.5" />
+                          </>
+                        )}
                         <button
                           type="button"
                           onClick={() => onEditDebt(debt)}
