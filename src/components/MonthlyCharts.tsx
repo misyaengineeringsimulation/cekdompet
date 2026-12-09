@@ -16,6 +16,7 @@ interface MonthlyChartsProps {
   summary: MonthlySummary;
   currency: CurrencyCode;
   monthlyBudgetTarget?: number;
+  compactView?: boolean;
 }
 
 const DONUT_PALETTE = [
@@ -64,6 +65,7 @@ export const MonthlyCharts: React.FC<MonthlyChartsProps> = ({
   summary,
   currency,
   monthlyBudgetTarget = 0,
+  compactView = false,
 }) => {
   const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
   const [rangeMonths, setRangeMonths] = useState<6 | 12>(12);
@@ -343,9 +345,9 @@ export const MonthlyCharts: React.FC<MonthlyChartsProps> = ({
   return (
     <div className="space-y-6">
       {/* Row 1: 12-Month Cashflow Comparison + Donut Category Composition */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className={compactView ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 lg:grid-cols-12 gap-6'}>
         {/* Chart 1: 12-Month / 6-Month Cashflow & Net Trend */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
+        <div className={`${compactView ? '' : 'lg:col-span-7 '}bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between`}>
           <div>
             <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
               <div>
@@ -628,7 +630,7 @@ export const MonthlyCharts: React.FC<MonthlyChartsProps> = ({
         </div>
 
         {/* Chart 2: Interactive Category Donut Chart */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
+        <div className={`${compactView ? '' : 'lg:col-span-5 '}bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between`}>
           <div>
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
@@ -778,9 +780,9 @@ export const MonthlyCharts: React.FC<MonthlyChartsProps> = ({
       </div>
 
       {/* Row 2: Daily & Cumulative Cashflow Chart + Funding Source & Ratio Analytics */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className={compactView ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 lg:grid-cols-12 gap-6'}>
         {/* Chart 3: Daily Spend & Cumulative Cashflow Curves */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
+        <div className={`${compactView ? '' : 'lg:col-span-7 '}bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between`}>
           <div>
             <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
               <div>
@@ -1115,7 +1117,7 @@ export const MonthlyCharts: React.FC<MonthlyChartsProps> = ({
         </div>
 
         {/* Chart 4: Funding Source Usage + Cashflow Health Gauges */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between space-y-5">
+        <div className={`${compactView ? '' : 'lg:col-span-5 '}bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-5`}>
           <div>
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
