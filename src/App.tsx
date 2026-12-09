@@ -14,9 +14,13 @@ import {
   ListOrdered,
   LogOut,
   Mail,
+  Maximize2,
   Menu,
+  Minimize2,
+  Monitor,
   Plus,
   Settings,
+  Smartphone,
   Tags,
   TrendingUp,
   Wallet,
@@ -58,6 +62,8 @@ import {
   executeTransfer,
   markAutoEmailSent,
   recordDebtPayment,
+  reorderDebtAccounts,
+  reorderFinanceAccounts,
   subscribeCategoryBudgets,
   subscribeCustomCategories,
   subscribeCustomSources,
@@ -115,6 +121,8 @@ type ActiveTab =
   | 'settings'
   | 'categories';
 
+type ViewDevice = 'pc' | 'hp';
+
 function AppContent() {
   const [authReady, setAuthReady] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -154,6 +162,51 @@ function AppContent() {
   const [emailModalMode, setEmailModalMode] = useState<EmailMode>('manual');
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [viewDevice, setViewDevice] = useState<ViewDevice>(() => {
+    if (typeof window === 'undefined') return 'pc';
+    const saved = window.localStorage.getItem('cekdompetku_view_device');
+    if (saved === 'pc' || saved === 'hp') return saved;
+    return window.innerWidth < 1024 ? 'hp' : 'pc';
+  });
+  const [isExpandedScreen, setIsExpandedScreen] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+
+  const isMaximized = isExpandedScreen || isNativeFullscreen;
+  const isHpView = viewDevice === 'hp';
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('cekdompetku_view_device', viewDevice);
+    }
+  }, [viewDevice]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleFullscreenChange = () => {
+      const active = Boolean(document.fullscreenElement);
+      setIsNativeFullscreen(active);
+      if (!active) {
+        setIsExpandedScreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const handleToggleMaximize = async () => {
+    const nextExpanded = !isMaximized;
+    setIsExpandedScreen(nextExpanded);
+    if (typeof document === 'undefined') return;
+    try {
+      if (nextExpanded && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      } else if (!nextExpanded && document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Embedded iframe preview may restrict Fullscreen API; expanded layout still applies cleanly.
+    }
+  };
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -335,7 +388,7 @@ function AppContent() {
       await updateFinanceAccount(authUser.uid, editingId, input);
       showToast('Akun & dompet diperbarui.');
     } else {
-      await addFinanceAccount(authUser.uid, input);
+      await addFinanceAccount(authUser.uid, { ...input, sortOrder: accounts.length });
       showToast('Akun & dompet ditambahkan.');
     }
   };
@@ -359,13 +412,30 @@ function AppContent() {
     );
   };
 
+  const handleMoveAccount = async (accountId: string, direction: 'up' | 'down') => {
+    if (!authUser) return;
+    const idx = activeAccounts.findIndex((a) => a.id === accountId);
+    if (idx < 0) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= activeAccounts.length) return;
+    const reorderedActive = [...activeAccounts];
+    const [moved] = reorderedActive.splice(idx, 1);
+    reorderedActive.splice(targetIdx, 0, moved);
+    const hiddenIds = accounts.filter((a) => a.isHidden).map((a) => a.id);
+    await reorderFinanceAccounts(authUser.uid, [
+      ...reorderedActive.map((a) => a.id),
+      ...hiddenIds,
+    ]);
+    showToast(`Posisi akun "${moved.name}" diperbarui.`);
+  };
+
   const handleSaveDebt = async (input: DebtAccountInput, editingId?: string) => {
     if (!authUser) return;
     if (editingId) {
       await updateDebtAccount(authUser.uid, editingId, input);
       showToast('Kartu hutang diperbarui.');
     } else {
-      await addDebtAccount(authUser.uid, input);
+      await addDebtAccount(authUser.uid, { ...input, sortOrder: debts.length });
       showToast('Kartu hutang ditambahkan.');
     }
   };
@@ -374,6 +444,22 @@ function AppContent() {
     if (!authUser) return;
     await deleteDebtAccount(authUser.uid, id);
     showToast('Kartu hutang dihapus.');
+  };
+
+  const handleMoveDebt = async (debtId: string, direction: 'up' | 'down') => {
+    if (!authUser) return;
+    const idx = debts.findIndex((d) => d.id === debtId);
+    if (idx < 0) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= debts.length) return;
+    const reordered = [...debts];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    await reorderDebtAccounts(
+      authUser.uid,
+      reordered.map((d) => d.id)
+    );
+    showToast(`Posisi "${moved.name}" diperbarui.`);
   };
 
   const handleConfirmDebtPayment = async (params: {
@@ -500,7 +586,7 @@ function AppContent() {
 
   const handleAddQuickAccount = async (input: FinanceAccountInput): Promise<string> => {
     if (!authUser) throw new Error('Belum masuk akun.');
-    const id = await addFinanceAccount(authUser.uid, input);
+    const id = await addFinanceAccount(authUser.uid, { ...input, sortOrder: accounts.length });
     showToast(`Akun "${input.name}" ditambahkan.`);
     return id;
   };
@@ -639,205 +725,303 @@ function AppContent() {
   const activeTitle = tabTitles[activeTab] || 'Ringkasan';
 
   return (
-    <div className="min-h-screen bg-[#f6f8fa] text-slate-900 flex flex-col lg:flex-row">
-      {/* Mobile Header */}
-      <header className="lg:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Buka menu navigasi"
-            className="p-2 text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-2.5">
-            <BrandLogo size={28} />
-            <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
-              Cek Dompetku
-            </span>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingTx(null);
-            setTxModalInitialMode('expense');
-            setTxModalOpen(true);
-          }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Catat
-        </button>
-      </header>
-
-      {/* Mobile Drawer Backdrop */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
-
-      {/* Left Sidebar (260px desktop) */}
-      <aside
-        className={`fixed lg:sticky top-0 left-0 z-50 lg:z-auto h-screen w-64 bg-white border-r border-slate-200 flex flex-col justify-between transition-transform duration-200 ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
+    <div
+      className={
+        isHpView
+          ? 'min-h-screen bg-slate-200/70 text-slate-900 overflow-x-hidden'
+          : 'min-h-screen bg-[#f6f8fa] text-slate-900 overflow-x-auto'
+      }
+    >
+      <div
+        className={
+          isHpView
+            ? `mx-auto w-full ${
+                isMaximized ? 'max-w-[540px]' : 'max-w-[430px]'
+              } min-h-screen bg-[#f6f8fa] flex flex-col border-x border-slate-300 shadow-sm`
+            : 'min-h-screen min-w-[1040px] lg:min-w-0 flex flex-row'
+        }
       >
-        <div>
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        {/* Mobile / HP View Header */}
+        <header
+          className={
+            isHpView
+              ? 'bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between sticky top-0 z-30'
+              : 'hidden'
+          }
+        >
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Buka menu navigasi"
+              className="p-2 text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
             <div className="flex items-center gap-2.5">
-              <BrandLogo size={32} />
+              <BrandLogo size={28} />
               <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
                 Cek Dompetku
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              aria-label="Tutup menu"
-              className="lg:hidden p-1.5 text-slate-500 hover:text-slate-800 rounded-lg cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          <nav className="p-4 space-y-1" aria-label="Navigasi utama">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                    isActive
-                      ? 'bg-teal-50 text-teal-800 font-semibold border border-teal-200/70'
-                      : 'border border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-teal-700' : 'text-slate-500'}`} />
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Account Profile Footer */}
-        <div className="p-4 border-t border-slate-200 space-y-3">
-          <div className="px-2">
-            <p className="text-sm font-semibold text-slate-900 truncate">
-              {profile?.displayName || authUser.displayName || 'Pengguna'}
-            </p>
-            <p className="text-xs text-slate-500 truncate">{authUser.email}</p>
           </div>
           <button
             type="button"
-            onClick={handleSignOut}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+            onClick={() => {
+              setEditingTx(null);
+              setTxModalInitialMode('expense');
+              setTxModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
           >
-            <LogOut className="w-4 h-4" />
-            Keluar Akun
+            <Plus className="w-4 h-4" />
+            Catat
           </button>
-        </div>
-      </aside>
+        </header>
 
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Desktop & Mobile Top Workspace Header */}
-        <div className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-            <h1 className="font-display text-lg sm:text-xl font-semibold text-slate-900">
-              {activeTitle}
-            </h1>
-            <span aria-hidden="true" className="text-slate-300 hidden sm:inline">
-              /
-            </span>
-            {/* Month Stepper */}
-            <div className="inline-flex items-center gap-1 border border-slate-200 rounded-lg bg-slate-50 p-0.5">
+        {/* Mobile Drawer Backdrop */}
+        {mobileMenuOpen && (
+          <div
+            className={`fixed inset-0 z-40 bg-slate-900/40 ${isHpView ? '' : 'lg:hidden'}`}
+            onClick={() => setMobileMenuOpen(false)}
+          />
+        )}
+
+        {/* Left Sidebar (persistent in PC view, slide-over drawer in HP view) */}
+        <aside
+          className={
+            isHpView
+              ? `fixed top-0 left-0 z-50 h-screen w-64 bg-white border-r border-slate-200 flex flex-col justify-between transition-transform duration-200 ${
+                  mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+                }`
+              : 'sticky top-0 left-0 z-30 h-screen w-64 shrink-0 bg-white border-r border-slate-200 flex flex-col justify-between'
+          }
+        >
+          <div>
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <BrandLogo size={32} />
+                <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
+                  Cek Dompetku
+                </span>
+              </div>
+              {isHpView && (
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Tutup menu"
+                  className="p-1.5 text-slate-500 hover:text-slate-800 rounded-lg cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+
+            <nav className="p-4 space-y-1" aria-label="Navigasi utama">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                      isActive
+                        ? 'bg-teal-50 text-teal-800 font-semibold border border-teal-200/70'
+                        : 'border border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-teal-700' : 'text-slate-500'}`} />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Account Profile Footer */}
+          <div className="p-4 border-t border-slate-200 space-y-3">
+            <div className="px-2">
+              <p className="text-sm font-semibold text-slate-900 truncate">
+                {profile?.displayName || authUser.displayName || 'Pengguna'}
+              </p>
+              <p className="text-xs text-slate-500 truncate">{authUser.email}</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              Keluar Akun
+            </button>
+          </div>
+        </aside>
+
+        {/* Main Content Area */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* Desktop & HP Top Workspace Header */}
+          <div className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
+              <h1 className="font-display text-lg sm:text-xl font-semibold text-slate-900">
+                {activeTitle}
+              </h1>
+              {!isHpView && (
+                <span aria-hidden="true" className="text-slate-300">
+                  /
+                </span>
+              )}
+              {/* Month Stepper */}
+              <div className="inline-flex items-center gap-1 border border-slate-200 rounded-lg bg-slate-50 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
+                  aria-label="Bulan sebelumnya"
+                  className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="px-2 sm:px-3 text-xs font-semibold text-slate-800 min-w-[110px] sm:min-w-[130px] text-center whitespace-nowrap">
+                  {formatMonthLabel(selectedMonth)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
+                  aria-label="Bulan berikutnya"
+                  className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {/* Screen Mode Switcher (PC vs HP) & Maximize Screen */}
+              <div
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+                role="group"
+                aria-label="Pilihan tampilan layar"
+              >
+                <button
+                  type="button"
+                  onClick={() => setViewDevice('pc')}
+                  title="Tampilan layar PC"
+                  aria-pressed={viewDevice === 'pc'}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    viewDevice === 'pc'
+                      ? 'bg-white text-teal-800 shadow-xs font-semibold'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Monitor className="w-3.5 h-3.5" />
+                  <span>PC</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewDevice('hp');
+                    setMobileMenuOpen(false);
+                  }}
+                  title="Tampilan layar HP"
+                  aria-pressed={viewDevice === 'hp'}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    viewDevice === 'hp'
+                      ? 'bg-white text-teal-800 shadow-xs font-semibold'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>HP</span>
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
-                aria-label="Bulan sebelumnya"
-                className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors cursor-pointer"
+                onClick={() => void handleToggleMaximize()}
+                title={isMaximized ? 'Kecilkan layar' : 'Maksimalkan layar'}
+                aria-label={isMaximized ? 'Kecilkan layar' : 'Maksimalkan layar'}
+                aria-pressed={isMaximized}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isMaximized
+                    ? 'bg-teal-50 border-teal-200 text-teal-800 font-semibold'
+                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                }`}
               >
-                <ChevronLeft className="w-4 h-4" />
+                {isMaximized ? (
+                  <Minimize2 className="w-3.5 h-3.5 text-teal-700" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5 text-slate-600" />
+                )}
+                {!isHpView && <span>{isMaximized ? 'Normal' : 'Maximize'}</span>}
               </button>
-              <span className="px-2.5 sm:px-3 text-xs font-semibold text-slate-800 min-w-[116px] sm:min-w-[130px] text-center whitespace-nowrap">
-                {formatMonthLabel(selectedMonth)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
-                aria-label="Bulan berikutnya"
-                className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+
+              {isHpView ? (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleDownloadExcel}
+                    title="Ekspor Excel"
+                    aria-label="Ekspor Excel"
+                    className="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg text-teal-700 transition-colors cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEmailModalFor(selectedMonth, 'manual')}
+                    title="Kirim Email"
+                    aria-label="Kirim Email"
+                    className="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg text-teal-700 transition-colors cursor-pointer"
+                  >
+                    <Mail className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleDownloadExcel}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-teal-700" />
+                    Ekspor Excel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEmailModalFor(selectedMonth, 'manual')}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Mail className="w-4 h-4 text-teal-700" />
+                    Kirim Email
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTx(null);
+                      setTxModalInitialMode('expense');
+                      setTxModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Catat Transaksi
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="flex lg:hidden items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleDownloadExcel}
-              title="Ekspor Excel"
-              aria-label="Ekspor Excel"
-              className="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg text-teal-700 transition-colors cursor-pointer"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => openEmailModalFor(selectedMonth, 'manual')}
-              title="Kirim Email"
-              aria-label="Kirim Email"
-              className="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg text-teal-700 transition-colors cursor-pointer"
-            >
-              <Mail className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="hidden lg:flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={handleDownloadExcel}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-teal-700" />
-              Ekspor Excel
-            </button>
-            <button
-              type="button"
-              onClick={() => openEmailModalFor(selectedMonth, 'manual')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Mail className="w-4 h-4 text-teal-700" />
-              Kirim Email
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingTx(null);
-                setTxModalInitialMode('expense');
-                setTxModalOpen(true);
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Catat Transaksi
-            </button>
-          </div>
-        </div>
-
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+          <main
+            className={`flex-1 w-full mx-auto ${
+              isHpView
+                ? 'px-4 py-4 space-y-4'
+                : `${isMaximized ? 'max-w-none' : 'max-w-6xl'} px-6 lg:px-8 py-6 space-y-6`
+            }`}
+          >
           {/* Toast Feedback */}
           {toastMsg && (
             <div
@@ -875,8 +1059,8 @@ function AppContent() {
             </div>
           )}
 
-          {/* Unified 5-Card KPI Strip (Visible & identical across all menus) */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+          {/* Unified 5-Card KPI Strip */}
+          <div className={isHpView ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-5 gap-3.5'}>
             <button
               type="button"
               onClick={() => setActiveTab('transactions')}
@@ -966,13 +1150,23 @@ function AppContent() {
               </p>
             </button>
 
-            <div className="col-span-2 lg:col-span-1 bg-white border border-slate-200 rounded-xl p-3 sm:p-4 min-w-0 flex items-center justify-between lg:block">
+            <div
+              className={`${
+                isHpView
+                  ? 'col-span-2 flex items-center justify-between'
+                  : 'flex flex-col justify-between'
+              } bg-white border border-slate-200 rounded-xl p-3 sm:p-4 min-w-0`}
+            >
               <div className="min-w-0">
                 <div className="flex items-center justify-between gap-2 mb-0.5 lg:mb-1">
                   <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">
                     Saldo Bersih
                   </p>
-                  <span className="hidden lg:flex w-6 h-6 rounded-md bg-sky-50 text-sky-700 items-center justify-center shrink-0">
+                  <span
+                    className={`${
+                      isHpView ? 'hidden' : 'flex'
+                    } w-6 h-6 rounded-md bg-sky-50 text-sky-700 items-center justify-center shrink-0`}
+                  >
                     <TrendingUp className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -984,7 +1178,11 @@ function AppContent() {
                   {formatCurrency(netWorthBalance, currency)}
                 </p>
               </div>
-              <p className="text-[11px] text-slate-500 lg:mt-1 truncate text-right lg:text-left shrink-0 ml-3 lg:ml-0">
+              <p
+                className={`text-[11px] text-slate-500 truncate shrink-0 ${
+                  isHpView ? 'text-right ml-3' : 'mt-1 text-left'
+                }`}
+              >
                 Arus bln ini:{' '}
                 <span
                   className={`font-mono tabular-nums font-medium ${
@@ -1007,6 +1205,7 @@ function AppContent() {
                 summary={summary}
                 currency={currency}
                 monthlyBudgetTarget={profile?.monthlyBudgetTarget || 0}
+                compactView={isHpView}
               />
               <TransactionTable
                 transactions={transactions}
@@ -1062,6 +1261,7 @@ function AppContent() {
               transfers={transfers}
               currency={currency}
               isLoading={isLoadingData}
+              compactView={isHpView}
               onAddAccount={() => {
                 setEditingAccount(null);
                 setAccountModalOpen(true);
@@ -1071,6 +1271,7 @@ function AppContent() {
                 setAccountModalOpen(true);
               }}
               onToggleAccountHidden={handleToggleAccountHidden}
+              onMoveAccount={handleMoveAccount}
               onDeleteAccount={handleDeleteAccount}
               onAddDebt={() => {
                 setEditingDebt(null);
@@ -1080,6 +1281,7 @@ function AppContent() {
                 setEditingDebt(debt);
                 setDebtModalOpen(true);
               }}
+              onMoveDebt={handleMoveDebt}
               onDeleteDebt={handleDeleteDebt}
               onPayDebt={(debt) => setPayingDebt(debt)}
               onOpenTransfer={() => {
@@ -1152,6 +1354,7 @@ function AppContent() {
             />
           )}
         </main>
+        </div>
       </div>
 
       {/* Modals */}
