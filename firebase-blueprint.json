@@ -1,0 +1,686 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna pribadi dan preferensi laporan email bulanan.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID pemilik akun."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Alamat email Google terverifikasi."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Nama tampilan pengguna."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["IDR", "USD", "SGD"],
+          "maxLength": 10,
+          "description": "Mata uang utama pencatatan."
+        },
+        "monthlyBudgetTarget": {
+          "type": "number",
+          "description": "Target batas pengeluaran bulanan keseluruhan."
+        },
+        "autoEmailEnabled": {
+          "type": "boolean",
+          "description": "Apakah pengingat pengiriman otomatis laporan bulanan ke Gmail aktif."
+        },
+        "autoEmailDay": {
+          "type": "integer",
+          "description": "Tanggal pengiriman otomatis setiap bulan (1-28)."
+        },
+        "autoEmailRecipient": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Alamat email penerima laporan bulanan."
+        },
+        "lastAutoSentMonth": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^(\\d{4}-\\d{2}|)$",
+          "description": "Bulan terakhir laporan otomatis berhasil dikirim (YYYY-MM atau kosong)."
+        },
+        "hiddenCategories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "description": "Daftar kategori bawaan yang dihapus atau disembunyikan oleh pengguna (format: type:name)."
+        },
+        "categoryIcons": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "description": "Pemetaan logo ikon kategori pilihan pengguna (format key: type:name)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan profil dari server."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan profil dari server."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "currency",
+        "monthlyBudgetTarget",
+        "autoEmailEnabled",
+        "autoEmailDay",
+        "autoEmailRecipient",
+        "lastAutoSentMonth",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Catatan transaksi pemasukan atau pengeluaran pribadi.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik transaksi."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["income", "expense"],
+          "maxLength": 10,
+          "description": "Jenis transaksi: income atau expense."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Nominal transaksi bernilai positif."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Kategori transaksi."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Keterangan singkat transaksi."
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Tanggal transaksi dalam format YYYY-MM-DD."
+        },
+        "monthKey": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$",
+          "description": "Kunci bulan transaksi dalam format YYYY-MM."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Metode pembayaran atau dompet."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Catatan tambahan opsional."
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+|)$",
+          "description": "ID akun/dompet terkait transaksi (opsional)."
+        },
+        "debtId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+|)$",
+          "description": "ID kartu kredit atau cicilan terkait transaksi (opsional)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan catatan dari server."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan catatan dari server."
+        }
+      },
+      "required": [
+        "ownerId",
+        "type",
+        "amount",
+        "category",
+        "description",
+        "date",
+        "monthKey",
+        "paymentMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FinanceAccount": {
+      "title": "FinanceAccount",
+      "description": "Akun keuangan seperti kartu ATM/rekening bank, dompet digital, atau kas tunai.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik akun."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nama akun atau dompet."
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["bank", "ewallet", "cash"],
+          "maxLength": 20,
+          "description": "Jenis akun: bank (kartu ATM), ewallet, atau cash."
+        },
+        "institution": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Nama bank atau penyedia dompet."
+        },
+        "lastFourDigits": {
+          "type": "string",
+          "maxLength": 4,
+          "pattern": "^(\\d{4}|)$",
+          "description": "4 digit terakhir kartu/rekening (opsional)."
+        },
+        "initialBalance": {
+          "type": "number",
+          "description": "Saldo awal akun."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Catatan tambahan."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Apakah akun sementara disembunyikan dari daftar akun aktif."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan akun dari server."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan akun dari server."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "accountType",
+        "institution",
+        "lastFourDigits",
+        "initialBalance",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DebtAccount": {
+      "title": "DebtAccount",
+      "description": "Kartu hutang seperti kartu kredit, cicilan, atau paylater.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik kartu hutang."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nama kartu kredit atau cicilan."
+        },
+        "debtType": {
+          "type": "string",
+          "enum": ["credit_card", "installment"],
+          "maxLength": 20,
+          "description": "Jenis hutang: credit_card atau installment (cicilan)."
+        },
+        "lender": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Bank penerbit atau lembaga pembiayaan."
+        },
+        "lastFourDigits": {
+          "type": "string",
+          "maxLength": 4,
+          "pattern": "^(\\d{4}|)$",
+          "description": "4 digit terakhir kartu (opsional)."
+        },
+        "creditLimit": {
+          "type": "number",
+          "description": "Plafon kartu kredit atau total nilai hutang awal."
+        },
+        "currentBalance": {
+          "type": "number",
+          "description": "Sisa tagihan atau hutang berjalan."
+        },
+        "monthlyInstallment": {
+          "type": "number",
+          "description": "Nominal cicilan per bulan."
+        },
+        "totalTenor": {
+          "type": "integer",
+          "description": "Total tenor bulan untuk cicilan."
+        },
+        "paidTenor": {
+          "type": "integer",
+          "description": "Jumlah tenor yang sudah dibayar."
+        },
+        "dueDay": {
+          "type": "integer",
+          "description": "Tanggal jatuh tempo bulanan (1-31)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Catatan tambahan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dari server."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan dari server."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "debtType",
+        "lender",
+        "lastFourDigits",
+        "creditLimit",
+        "currentBalance",
+        "monthlyInstallment",
+        "totalTenor",
+        "paidTenor",
+        "dueDay",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CategoryBudget": {
+      "title": "CategoryBudget",
+      "description": "Batas anggaran bulanan per kategori pengeluaran.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik anggaran."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nama kategori pengeluaran."
+        },
+        "monthKey": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$",
+          "description": "Bulan anggaran dalam format YYYY-MM."
+        },
+        "limitAmount": {
+          "type": "number",
+          "description": "Batas nominal pengeluaran kategori."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan anggaran dari server."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan anggaran dari server."
+        }
+      },
+      "required": [
+        "ownerId",
+        "category",
+        "monthKey",
+        "limitAmount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmailLog": {
+      "title": "EmailLog",
+      "description": "Riwayat pengiriman laporan keuangan bulanan ke email.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik laporan."
+        },
+        "monthKey": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$",
+          "description": "Bulan laporan yang dikirim (YYYY-MM)."
+        },
+        "recipientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Alamat email tujuan."
+        },
+        "totalIncome": {
+          "type": "number",
+          "description": "Total pemasukan pada bulan tersebut."
+        },
+        "totalExpense": {
+          "type": "number",
+          "description": "Total pengeluaran pada bulan tersebut."
+        },
+        "netBalance": {
+          "type": "number",
+          "description": "Selisih bersih pemasukan dikurangi pengeluaran."
+        },
+        "transactionCount": {
+          "type": "integer",
+          "description": "Jumlah transaksi dalam laporan."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["manual", "auto"],
+          "maxLength": 10,
+          "description": "Mode pengiriman laporan."
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pengiriman tercatat oleh server."
+        }
+      },
+      "required": [
+        "ownerId",
+        "monthKey",
+        "recipientEmail",
+        "totalIncome",
+        "totalExpense",
+        "netBalance",
+        "transactionCount",
+        "mode",
+        "sentAt"
+      ]
+    },
+    "CustomCategory": {
+      "title": "CustomCategory",
+      "description": "Kategori pemasukan atau pengeluaran buatan pengguna sendiri.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik kategori."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nama kategori kustom."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["income", "expense"],
+          "maxLength": 10,
+          "description": "Jenis transaksi untuk kategori ini."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dari server."
+        }
+      },
+      "required": ["ownerId", "name", "type", "createdAt"]
+    },
+    "CustomSource": {
+      "title": "CustomSource",
+      "description": "Sumber dana atau metode pembayaran buatan pengguna sendiri.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik sumber dana."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nama sumber dana kustom."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dari server."
+        }
+      },
+      "required": ["ownerId", "name", "createdAt"]
+    },
+    "Transfer": {
+      "title": "Transfer",
+      "description": "Catatan pemindahan saldo antar akun/kartu atau pembayaran dari akun ke kartu kredit/cicilan.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik transfer."
+        },
+        "transferKind": {
+          "type": "string",
+          "enum": ["account_to_account", "account_to_debt"],
+          "maxLength": 24,
+          "description": "Jenis transfer: antar akun/kartu atau ke kartu hutang/cicilan."
+        },
+        "fromAccountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID akun sumber dana pengirim."
+        },
+        "fromAccountName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Snapshot nama akun sumber."
+        },
+        "toAccountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+|)$",
+          "description": "ID akun tujuan jika transfer antar akun."
+        },
+        "toDebtId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+|)$",
+          "description": "ID kartu hutang/cicilan tujuan jika pembayaran hutang."
+        },
+        "toTargetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Snapshot nama akun atau kartu tujuan."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Nominal transfer bernilai positif."
+        },
+        "fee": {
+          "type": "number",
+          "description": "Biaya admin transfer (>= 0)."
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Tanggal transfer dalam format YYYY-MM-DD."
+        },
+        "monthKey": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$",
+          "description": "Bulan transfer dalam format YYYY-MM."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Catatan transfer opsional."
+        },
+        "incrementTenor": {
+          "type": "boolean",
+          "description": "Apakah pembayaran cicilan menambah progres tenor."
+        },
+        "linkedTransactionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+|)$",
+          "description": "ID transaksi pengeluaran opsional yang tertaut untuk pembayaran hutang/cicilan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dari server."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan dari server."
+        }
+      },
+      "required": [
+        "ownerId",
+        "transferKind",
+        "fromAccountId",
+        "fromAccountName",
+        "toAccountId",
+        "toDebtId",
+        "toTargetName",
+        "amount",
+        "fee",
+        "date",
+        "monthKey",
+        "notes",
+        "incrementTenor",
+        "linkedTransactionId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Profil pengguna pribadi dan pengaturan pengiriman laporan bulanan."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": {
+        "$ref": "#/entities/Transaction"
+      },
+      "description": "Koleksi catatan transaksi pemasukan dan pengeluaran milik pengguna."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": {
+        "$ref": "#/entities/FinanceAccount"
+      },
+      "description": "Koleksi akun keuangan (kartu ATM, dompet digital, kas tunai) milik pengguna."
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": {
+        "$ref": "#/entities/DebtAccount"
+      },
+      "description": "Koleksi kartu hutang (kartu kredit dan cicilan) milik pengguna."
+    },
+    "/users/{userId}/customCategories/{categoryId}": {
+      "schema": {
+        "$ref": "#/entities/CustomCategory"
+      },
+      "description": "Koleksi kategori kustom buatan pengguna."
+    },
+    "/users/{userId}/customSources/{sourceId}": {
+      "schema": {
+        "$ref": "#/entities/CustomSource"
+      },
+      "description": "Koleksi sumber dana kustom buatan pengguna."
+    },
+    "/users/{userId}/categoryBudgets/{budgetId}": {
+      "schema": {
+        "$ref": "#/entities/CategoryBudget"
+      },
+      "description": "Koleksi target anggaran per kategori tiap bulan milik pengguna."
+    },
+    "/users/{userId}/emailLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/EmailLog"
+      },
+      "description": "Log riwayat pengiriman laporan bulanan ke Gmail."
+    },
+    "/users/{userId}/transfers/{transferId}": {
+      "schema": {
+        "$ref": "#/entities/Transfer"
+      },
+      "description": "Koleksi riwayat transfer antar akun/kartu serta pembayaran ke kartu kredit atau cicilan."
+    }
+  }
+}
