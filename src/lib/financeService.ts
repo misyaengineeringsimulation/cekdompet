@@ -476,10 +476,16 @@ export function subscribeFinanceAccounts(
           initialBalance: Number(data.initialBalance || 0),
           notes: data.notes || '',
           isHidden: Boolean(data.isHidden),
+          sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : undefined,
           createdAtMs: toMillis(data.createdAt),
         };
       });
-      items.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+      items.sort((a, b) => {
+        const orderA = a.sortOrder ?? Number.MAX_SAFE_INTEGER;
+        const orderB = b.sortOrder ?? Number.MAX_SAFE_INTEGER;
+        if (orderA !== orderB) return orderA - orderB;
+        return (a.createdAtMs || 0) - (b.createdAtMs || 0);
+      });
       onData(items);
     },
     (error) => {
@@ -497,7 +503,7 @@ function validateFinanceAccount(input: FinanceAccountInput) {
   if (!Number.isFinite(initialBalance) || initialBalance < 0 || initialBalance > FIELD_LIMITS.AMOUNT_MAX) {
     throw new Error('Saldo awal tidak boleh negatif.');
   }
-  return {
+  const base = {
     name,
     accountType: input.accountType,
     institution: sanitizeString(input.institution || '', FIELD_LIMITS.INSTITUTION_MAX),
@@ -506,6 +512,13 @@ function validateFinanceAccount(input: FinanceAccountInput) {
     notes: sanitizeString(input.notes || '', FIELD_LIMITS.ACCOUNT_NOTES_MAX),
     isHidden: Boolean(input.isHidden),
   };
+  if (typeof input.sortOrder === 'number' && Number.isFinite(input.sortOrder)) {
+    return {
+      ...base,
+      sortOrder: Math.max(0, Math.min(10000, Math.trunc(input.sortOrder))),
+    };
+  }
+  return base;
 }
 
 export async function addFinanceAccount(
@@ -560,6 +573,26 @@ export async function toggleFinanceAccountHidden(
   }
 }
 
+export async function reorderFinanceAccounts(
+  uid: string,
+  orderedIds: string[]
+): Promise<void> {
+  if (orderedIds.length === 0) return;
+  const path = `users/${uid}/accounts`;
+  try {
+    const batch = writeBatch(db);
+    orderedIds.slice(0, 100).forEach((accountId, index) => {
+      batch.update(doc(db, 'users', uid, 'accounts', accountId), {
+        sortOrder: index,
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function deleteFinanceAccount(
   uid: string,
   accountId: string
@@ -602,10 +635,16 @@ export function subscribeDebtAccounts(
           paidTenor: Number(data.paidTenor || 0),
           dueDay: Number(data.dueDay || 1),
           notes: data.notes || '',
+          sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : undefined,
           createdAtMs: toMillis(data.createdAt),
         };
       });
-      items.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+      items.sort((a, b) => {
+        const orderA = a.sortOrder ?? Number.MAX_SAFE_INTEGER;
+        const orderB = b.sortOrder ?? Number.MAX_SAFE_INTEGER;
+        if (orderA !== orderB) return orderA - orderB;
+        return (a.createdAtMs || 0) - (b.createdAtMs || 0);
+      });
       onData(items);
     },
     (error) => {
@@ -629,7 +668,7 @@ function validateDebtAccount(input: DebtAccountInput) {
   const paidTenor = Math.max(0, Math.min(600, Math.trunc(Number(input.paidTenor) || 0)));
   const dueDay = Math.max(1, Math.min(31, Math.trunc(Number(input.dueDay) || 1)));
 
-  return {
+  const base = {
     name,
     debtType: input.debtType,
     lender: sanitizeString(input.lender || '', FIELD_LIMITS.INSTITUTION_MAX),
@@ -642,6 +681,13 @@ function validateDebtAccount(input: DebtAccountInput) {
     dueDay,
     notes: sanitizeString(input.notes || '', FIELD_LIMITS.ACCOUNT_NOTES_MAX),
   };
+  if (typeof input.sortOrder === 'number' && Number.isFinite(input.sortOrder)) {
+    return {
+      ...base,
+      sortOrder: Math.max(0, Math.min(10000, Math.trunc(input.sortOrder))),
+    };
+  }
+  return base;
 }
 
 export async function addDebtAccount(
@@ -675,6 +721,26 @@ export async function updateDebtAccount(
       ...normalized,
       updatedAt: serverTimestamp(),
     });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function reorderDebtAccounts(
+  uid: string,
+  orderedIds: string[]
+): Promise<void> {
+  if (orderedIds.length === 0) return;
+  const path = `users/${uid}/debts`;
+  try {
+    const batch = writeBatch(db);
+    orderedIds.slice(0, 100).forEach((debtId, index) => {
+      batch.update(doc(db, 'users', uid, 'debts', debtId), {
+        sortOrder: index,
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
