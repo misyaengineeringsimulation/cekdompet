@@ -115,6 +115,7 @@ export interface FinanceAccountRecord {
   initialBalance: number;
   notes: string;
   isHidden?: boolean;
+  sortOrder?: number;
   createdAtMs?: number;
 }
 
@@ -126,6 +127,7 @@ export interface FinanceAccountInput {
   initialBalance: number;
   notes: string;
   isHidden?: boolean;
+  sortOrder?: number;
 }
 
 export interface DebtAccountRecord {
@@ -142,6 +144,7 @@ export interface DebtAccountRecord {
   paidTenor: number;
   dueDay: number;
   notes: string;
+  sortOrder?: number;
   createdAtMs?: number;
 }
 
@@ -157,6 +160,7 @@ export interface DebtAccountInput {
   paidTenor: number;
   dueDay: number;
   notes: string;
+  sortOrder?: number;
 }
 
 export interface CategoryBudgetRecord {
