@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Baby,
   Briefcase,
@@ -32,7 +32,8 @@ import {
   Wifi,
   Zap,
 } from 'lucide-react';
-import { TransactionType } from '../types/finance';
+
+export type TransactionType = 'income' | 'expense';
 
 export type CategoryIconId =
   | 'utensils'
@@ -246,3 +247,94 @@ export const CategoryLogoPicker: React.FC<CategoryLogoPickerProps> = ({
     </div>
   );
 };
+
+export function App() {
+  const [selectedIconId, setSelectedIconId] = useState<CategoryIconId>('utensils');
+  const [categoryName, setCategoryName] = useState<string>('Makanan & Minuman');
+  const [transactionType, setTransactionType] = useState<TransactionType>('expense');
+
+  const resolvedIconId = resolveCategoryIconId(transactionType, categoryName);
+  const activeOption = getCategoryIconOption(selectedIconId);
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 p-4 sm:p-8">
+      <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
+          <div>
+            <h1 className="text-xl font-semibold text-slate-900">CekDompet — Ikon Kategori</h1>
+            <p className="text-sm text-slate-500">
+              Pilih ikon kategori atau uji deteksi otomatis berdasarkan nama kategori.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl self-start">
+            <button
+              type="button"
+              onClick={() => setTransactionType('expense')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                transactionType === 'expense'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Pengeluaran
+            </button>
+            <button
+              type="button"
+              onClick={() => setTransactionType('income')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                transactionType === 'income'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Pemasukan
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center bg-slate-50 p-4 rounded-xl border border-slate-200/70">
+          <div>
+            <label htmlFor="category-name-input" className="block text-xs font-medium text-slate-600 mb-1">
+              Nama Kategori (Deteksi Otomatis)
+            </label>
+            <input
+              id="category-name-input"
+              type="text"
+              value={categoryName}
+              onChange={(e) => {
+                const val = e.target.value;
+                setCategoryName(val);
+                setSelectedIconId(resolveCategoryIconId(transactionType, val));
+              }}
+              placeholder="Contoh: Makan siang, Gaji, Listrik..."
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+            />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className={`w-11 h-11 rounded-full flex items-center justify-center ${getCategoryIconTone(selectedIconId)}`}>
+              <CategoryIconGlyph iconId={selectedIconId} className="w-5 h-5" />
+            </span>
+            <div className="text-sm">
+              <div className="font-medium text-slate-900">
+                Terpilih: {activeOption.label} <span className="text-slate-400">({selectedIconId})</span>
+              </div>
+              <div className="text-xs text-slate-500">
+                Rekomendasi otomatis: <span className="font-medium text-slate-700">{resolvedIconId}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2 className="text-sm font-medium text-slate-700 mb-3">
+            Daftar Ikon ({CATEGORY_ICON_OPTIONS.length})
+          </h2>
+          <CategoryLogoPicker selectedIconId={selectedIconId} onSelect={setSelectedIconId} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default App;
