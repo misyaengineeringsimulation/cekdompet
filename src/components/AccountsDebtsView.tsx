@@ -13,6 +13,7 @@ import {
   Landmark,
   Pencil,
   Plus,
+  SlidersHorizontal,
   Trash2,
   Wallet,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ interface AccountsDebtsViewProps {
   onEditAccount: (acc: FinanceAccountRecord) => void;
   onToggleAccountHidden: (acc: FinanceAccountRecord, nextHidden: boolean) => Promise<void>;
   onMoveAccount: (accountId: string, direction: 'up' | 'down') => Promise<void>;
+  onAdjustAccount?: (acc: FinanceAccountRecord) => void;
   onDeleteAccount: (id: string) => Promise<void>;
   onAddDebt: () => void;
   onEditDebt: (debt: DebtAccountRecord) => void;
@@ -61,6 +63,7 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
   onEditAccount,
   onToggleAccountHidden,
   onMoveAccount,
+  onAdjustAccount,
   onDeleteAccount,
   onAddDebt,
   onEditDebt,
@@ -157,6 +160,16 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {onAdjustAccount && activeAccounts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onAdjustAccount(activeAccounts[0])}
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-4 h-4 text-teal-700" />
+                Sesuaikan Saldo
+              </button>
+            )}
             {onOpenTransfer && activeAccounts.length > 0 && (
               <button
                 type="button"
@@ -339,15 +352,28 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="pt-1">
-                          <p className="text-[11px] text-slate-500 mb-0.5">Saldo Saat Ini</p>
-                          <p
-                            className={`font-mono text-lg font-bold tabular-nums ${
-                              liveBalance >= 0 ? 'text-slate-900' : 'text-red-700'
-                            }`}
-                          >
-                            {formatCurrency(liveBalance, currency)}
-                          </p>
+                        <div className="pt-1 flex items-end justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] text-slate-500 mb-0.5">Saldo Saat Ini</p>
+                            <p
+                              className={`font-mono text-lg font-bold tabular-nums ${
+                                liveBalance >= 0 ? 'text-slate-900' : 'text-red-700'
+                              }`}
+                            >
+                              {formatCurrency(liveBalance, currency)}
+                            </p>
+                          </div>
+                          {onAdjustAccount && (
+                            <button
+                              type="button"
+                              onClick={() => onAdjustAccount(acc)}
+                              title={`Sesuaikan saldo ${acc.name}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              <SlidersHorizontal className="w-3.5 h-3.5" />
+                              Sesuaikan
+                            </button>
+                          )}
                         </div>
                       </div>
 
