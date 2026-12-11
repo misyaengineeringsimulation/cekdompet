@@ -39,6 +39,7 @@ export const INCOME_CATEGORIES = [
   'Bonus & Tunjangan',
   'Usaha & Freelance',
   'Investasi & Dividen',
+  'Penyesuaian',
   'Hadiah & Lainnya',
 ] as const;
 
@@ -52,6 +53,7 @@ export const EXPENSE_CATEGORIES = [
   'Pendidikan',
   'Tagihan & Cicilan',
   'Tabungan & Investasi',
+  'Penyesuaian',
   'Lainnya',
 ] as const;
 
