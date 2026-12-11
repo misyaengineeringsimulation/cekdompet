@@ -115,6 +115,7 @@ const DEFAULT_EXACT_ICONS: Record<string, CategoryIconId> = {
   'income:Bonus & Tunjangan': 'coins',
   'income:Usaha & Freelance': 'briefcase',
   'income:Investasi & Dividen': 'trending-up',
+  'income:Penyesuaian': 'landmark',
   'income:Hadiah & Lainnya': 'gift',
   'expense:Makanan & Minuman': 'utensils',
   'expense:Tempat Tinggal & Utilitas': 'home',
@@ -125,6 +126,7 @@ const DEFAULT_EXACT_ICONS: Record<string, CategoryIconId> = {
   'expense:Pendidikan': 'graduation-cap',
   'expense:Tagihan & Cicilan': 'receipt',
   'expense:Tabungan & Investasi': 'piggy-bank',
+  'expense:Penyesuaian': 'receipt',
   'expense:Lainnya': 'tag',
 };
 
@@ -171,6 +173,9 @@ export function resolveCategoryIconId(
   if (lower.includes('baju') || lower.includes('fashion') || lower.includes('pakaian')) return 'shirt';
   if (lower.includes('hibur') || lower.includes('game')) return 'gamepad';
   if (lower.includes('film') || lower.includes('nonton') || lower.includes('netflix')) return 'film';
+  if (lower.includes('sesuai') || lower.includes('koreksi') || lower.includes('rekonsiliasi')) {
+    return type === 'income' ? 'landmark' : 'receipt';
+  }
 
   return type === 'income' ? 'wallet' : 'tag';
 }
