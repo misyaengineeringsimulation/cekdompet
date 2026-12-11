@@ -593,6 +593,49 @@ export async function reorderFinanceAccounts(
   }
 }
 
+export async function adjustAccountBalance(params: {
+  uid: string;
+  account: FinanceAccountRecord;
+  currentBalance: number;
+  targetBalance: number;
+  date: string;
+  notes?: string;
+}): Promise<string> {
+  const { uid, account, currentBalance, targetBalance, date, notes = '' } = params;
+  if (!Number.isFinite(targetBalance)) {
+    throw new Error('Nominal saldo baru tidak valid.');
+  }
+  const diff = Math.round((targetBalance - currentBalance) * 100) / 100;
+  if (diff === 0) {
+    throw new Error('Saldo baru sama dengan saldo saat ini.');
+  }
+  const absAmount = Math.abs(diff);
+  if (absAmount > FIELD_LIMITS.AMOUNT_MAX) {
+    throw new Error('Selisih penyesuaian melebihi batas nominal maksimal.');
+  }
+
+  const type: TransactionType = diff > 0 ? 'income' : 'expense';
+  const cleanNotes = sanitizeString(
+    notes || `Penyesuaian saldo akun ${account.name} (${currentBalance} → ${targetBalance})`,
+    FIELD_LIMITS.NOTES_MAX
+  );
+
+  return addTransaction(uid, {
+    type,
+    amount: absAmount,
+    category: 'Penyesuaian',
+    description: sanitizeString(
+      `Penyesuaian Saldo ${account.name}`,
+      FIELD_LIMITS.DESCRIPTION_MAX
+    ),
+    date,
+    paymentMethod: sanitizeString(account.name, FIELD_LIMITS.PAYMENT_METHOD_MAX) || 'Transfer Bank',
+    notes: cleanNotes,
+    accountId: account.id,
+    debtId: '',
+  });
+}
+
 export async function deleteFinanceAccount(
   uid: string,
   accountId: string
