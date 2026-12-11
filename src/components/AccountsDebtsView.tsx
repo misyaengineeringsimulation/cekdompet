@@ -248,28 +248,14 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                       className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between"
                     >
                       <div>
-                        <div className="flex items-start justify-between gap-2 mb-3">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div
-                              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${getAccountIconSurface(
-                                acc.accountType
-                              )}`}
-                            >
-                              {renderAccountIcon(acc.accountType)}
-                            </div>
-                            <div className="min-w-0">
-                              <h3 className="font-display text-sm font-semibold text-slate-900 truncate">
-                                <span className="font-mono text-[11px] font-medium text-slate-400 mr-1.5 tabular-nums">
-                                  #{index + 1}
-                                </span>
-                                {acc.name}
-                              </h3>
-                              <p className="text-xs text-slate-500 truncate">
-                                {ACCOUNT_TYPE_LABELS[acc.accountType]}
-                                {acc.institution ? ` · ${acc.institution}` : ''}
-                                {acc.lastFourDigits ? ` · •••• ${acc.lastFourDigits}` : ''}
-                              </p>
-                            </div>
+                        {/* Top Toolbar: Priority & Type on left, Actions on right */}
+                        <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-100">
+                          <div className="flex items-center gap-1.5 min-w-0 text-[11px] font-medium text-slate-500">
+                            <span className="font-mono font-semibold text-slate-400 tabular-nums shrink-0">
+                              #{index + 1}
+                            </span>
+                            <span aria-hidden="true" className="text-slate-300">·</span>
+                            <span className="truncate">{ACCOUNT_TYPE_LABELS[acc.accountType]}</span>
                           </div>
                           <div className="flex items-center gap-0.5 shrink-0">
                             {activeAccounts.length > 1 && (
@@ -330,7 +316,30 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="pt-2">
+                        {/* Full-Width Account Name & Institution */}
+                        <div className="flex items-start gap-3 mb-3">
+                          <div
+                            className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${getAccountIconSurface(
+                              acc.accountType
+                            )}`}
+                          >
+                            {renderAccountIcon(acc.accountType)}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-display text-sm sm:text-[15px] font-semibold text-slate-900 leading-snug break-words">
+                              {acc.name}
+                            </h3>
+                            {(acc.institution || acc.lastFourDigits) && (
+                              <p className="text-xs text-slate-500 mt-0.5 break-words">
+                                {acc.institution}
+                                {acc.institution && acc.lastFourDigits ? ' · ' : ''}
+                                {acc.lastFourDigits ? `•••• ${acc.lastFourDigits}` : ''}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="pt-1">
                           <p className="text-[11px] text-slate-500 mb-0.5">Saldo Saat Ini</p>
                           <p
                             className={`font-mono text-lg font-bold tabular-nums ${
@@ -395,22 +404,11 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                           className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between"
                         >
                           <div>
-                            <div className="flex items-start justify-between gap-2 mb-3">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 opacity-75">
-                                  {renderAccountIcon(acc.accountType)}
-                                </div>
-                                <div className="min-w-0">
-                                  <h3 className="font-display text-sm font-semibold text-slate-700 truncate">
-                                    {acc.name}
-                                  </h3>
-                                  <p className="text-[11px] text-slate-500 truncate">
-                                    {ACCOUNT_TYPE_LABELS[acc.accountType]}
-                                    {acc.institution ? ` · ${acc.institution}` : ''}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-slate-100">
+                              <span className="text-[11px] font-medium text-slate-500 truncate">
+                                {ACCOUNT_TYPE_LABELS[acc.accountType]}
+                              </span>
+                              <div className="flex items-center gap-0.5 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => onEditAccount(acc)}
@@ -429,6 +427,22 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
+                              </div>
+                            </div>
+
+                            <div className="flex items-start gap-2.5 mb-3">
+                              <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 opacity-75">
+                                {renderAccountIcon(acc.accountType)}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <h3 className="font-display text-sm font-semibold text-slate-700 leading-snug break-words">
+                                  {acc.name}
+                                </h3>
+                                {acc.institution && (
+                                  <p className="text-[11px] text-slate-500 mt-0.5 break-words">
+                                    {acc.institution}
+                                  </p>
+                                )}
                               </div>
                             </div>
 
@@ -524,32 +538,14 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                   className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between"
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-2 mb-4">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                            isCC ? 'bg-rose-50' : 'bg-amber-50'
-                          }`}
-                        >
-                          {isCC ? (
-                            <CreditCard className="w-4 h-4 text-rose-700" />
-                          ) : (
-                            <CalendarClock className="w-4 h-4 text-amber-700" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="font-display text-sm font-semibold text-slate-900 truncate">
-                            <span className="font-mono text-[11px] font-medium text-slate-400 mr-1.5 tabular-nums">
-                              #{index + 1}
-                            </span>
-                            {debt.name}
-                          </h3>
-                          <p className="text-xs text-slate-500 truncate">
-                            {DEBT_TYPE_LABELS[debt.debtType]}
-                            {debt.lender ? ` · ${debt.lender}` : ''}
-                            {debt.lastFourDigits ? ` · •••• ${debt.lastFourDigits}` : ''}
-                          </p>
-                        </div>
+                    {/* Top Toolbar: Priority & Debt Type on left, Actions on right */}
+                    <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-1.5 min-w-0 text-[11px] font-medium text-slate-500">
+                        <span className="font-mono font-semibold text-slate-400 tabular-nums shrink-0">
+                          #{index + 1}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-300">·</span>
+                        <span className="truncate">{DEBT_TYPE_LABELS[debt.debtType]}</span>
                       </div>
                       <div className="flex items-center gap-0.5 shrink-0">
                         {debts.length > 1 && (
@@ -595,6 +591,33 @@ export const AccountsDebtsView: React.FC<AccountsDebtsViewProps> = ({
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
+                      </div>
+                    </div>
+
+                    {/* Full-Width Debt Name & Lender */}
+                    <div className="flex items-start gap-3 mb-4">
+                      <div
+                        className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+                          isCC ? 'bg-rose-50' : 'bg-amber-50'
+                        }`}
+                      >
+                        {isCC ? (
+                          <CreditCard className="w-4 h-4 text-rose-700" />
+                        ) : (
+                          <CalendarClock className="w-4 h-4 text-amber-700" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-display text-sm sm:text-[15px] font-semibold text-slate-900 leading-snug break-words">
+                          {debt.name}
+                        </h3>
+                        {(debt.lender || debt.lastFourDigits) && (
+                          <p className="text-xs text-slate-500 mt-0.5 break-words">
+                            {debt.lender}
+                            {debt.lender && debt.lastFourDigits ? ' · ' : ''}
+                            {debt.lastFourDigits ? `•••• ${debt.lastFourDigits}` : ''}
+                          </p>
+                        )}
                       </div>
                     </div>
 
